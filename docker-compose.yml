@@ -1,0 +1,73 @@
+services:
+  # 1. Database MySQL
+  db:
+    image: mysql:8.0
+    container_name: db_sertifikat
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASS}
+      MYSQL_DATABASE: ${DB_NAME}
+    ports:
+      - "${DB_PORT}:3306"
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - app-network
+
+  # 2. Python FastAPI (Sertifikat Generator API)
+  python-sertifikat:
+    build:
+      context: ./python
+      dockerfile: Dockerfile
+    container_name: api_sertifikat_generator
+    restart: always
+    ports:
+      - "${API_PORT}:8000"
+    volumes:
+      - ./python:/app
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - app-network
+
+  # 3. Web PHP + Apache
+  web-php:
+    build:
+      context: ./php
+      dockerfile: Dockerfile.php
+    container_name: web_php_app
+    restart: always
+    ports:
+      - "${WEB_PORT}:80"
+    volumes:
+      - ./php/index.php:/var/www/html/index.php
+      - ./php/cek_nip.php:/var/www/html/cek_nip.php
+      - ./php/simpan_absensi.php:/var/www/html/simpan_absensi.php
+      - ./php/riwayat.php:/var/www/html/riwayat.php
+      - ./php/cari_ajax.php:/var/www/html/cari_ajax.php
+      - ./php/download_sertifikat.php:/var/www/html/download_sertifikat.php
+      - ./php/database_config.php:/var/www/html/database_config.php
+      - ./.env:/var/www/html/.env
+    environment:
+      - DB_HOST=${DB_HOST}
+      - DB_USER=${DB_USER}
+      - DB_PASS=${DB_PASS}
+      - DB_NAME=${DB_NAME}
+      - DB_PORT=${DB_PORT}
+      - PYTHON_API_URL=${PYTHON_API_URL}
+      - SIMASN_API_URL=${SIMASN_API_URL}
+      - SIMASN_API_KEY=${SIMASN_API_KEY}
+    depends_on:
+      - db
+      - python-sertifikat
+    networks:
+      - app-network
+
+volumes:
+  mysql_data:
+
+networks:
+  app-network:
+    driver: bridge
